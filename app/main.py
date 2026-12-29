@@ -1,3 +1,4 @@
+import requests
 
 from fastapi import FastAPI, HTTPException, Depends
 from sqlalchemy.orm import Session
@@ -130,4 +131,64 @@ def delete_note(note_id: int, db: Session = Depends(get_db)):
     return {
         "message": "Note deleted successfully",
         "note": deleted_note
+    }
+
+
+@app.post("/ai/ask")
+def ask_ai(request: schemas.AIAskRequest, db: Session = Depends(get_db)):
+    try:
+        response = requests.post(
+            "http://localhost:11434/api/generate",
+            json={
+                "model": "llama3.2:1b",
+                "prompt": request.question,
+                "stream": False
+            },
+            timeout=120
+        )
+
+        response.raise_for_status()
+        answer = response.json()["response"]
+
+        history = models.AIHistory(
+            question=request.question,
+            answer=answer
+        )
+
+        db.add(history)
+        db.commit()
+        db.refresh(history)
+
+        return {
+            "message": "AI response generated successfully",
+            "id": history.id,
+            "question": history.question,
+            "answer": history.answer
+        }
+
+    except requests.RequestException as error:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Ollama service unavailable: {str(error)}"
+        )
+
+
+@app.get("/ai/history")
+def get_ai_history(db: Session = Depends(get_db)):
+    history = db.query(models.AIHistory).order_by(
+        models.AIHistory.id.desc()
+    ).all()
+
+    return {
+        "message": "AI history retrieved successfully",
+        "total_records": len(history),
+        "history": [
+            {
+                "id": item.id,
+                "question": item.question,
+                "answer": item.answer,
+                "created_at": item.created_at
+            }
+            for item in history
+        ]
     }

@@ -1,0 +1,15 @@
+[Unit]
+Description=Local AI CRUD API - FastAPI Service
+After=network.target ollama.service
+Wants=ollama.service
+
+[Service]
+User=aryan
+WorkingDirectory=/home/aryan/projects/Local-AI-CRUD-API
+ExecStart=/home/aryan/projects/Local-AI-CRUD-API/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
